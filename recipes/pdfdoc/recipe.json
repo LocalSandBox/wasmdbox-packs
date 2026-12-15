@@ -1,0 +1,53 @@
+{
+  "id": "pdfdoc",
+  "version": "0.1.0",
+  "license": "MIT",
+  "files": {
+    "LICENSE": {
+      "bytes": 2707,
+      "sha256": "d31b40739ab8c626c561c6aa2900deb2af74e40d6b4522373d3e340417df4331"
+    },
+    "pdf_inspector_wasm.js": {
+      "bytes": 22916,
+      "sha256": "fb2b477ffda8dc1f3fe445273e82076d710f253770bae4cc5eb2907179101993"
+    },
+    "package.json": {
+      "bytes": 817,
+      "sha256": "6681eaeccb9d15f7602d451e15d9ac902db91d062ddb51e22b0ef85fe2f99f89"
+    },
+    "README.md": {
+      "bytes": 1667,
+      "sha256": "77d7f5378441cd3e94b49921c036f24146d47a067bc55755e54397b381725bf9"
+    },
+    "pdf_inspector_wasm.d.ts": {
+      "bytes": 5684,
+      "sha256": "9cc3ae2d76f931ad698e55ec8187af174271e93528db0ff4cc55aa299dcb3172"
+    },
+    "pdf_inspector_wasm_bg.wasm": {
+      "bytes": 5997774,
+      "sha256": "1375058c1b3c8037f3c9a42307856ce3fd7c2d4304ec60b4027780065538ca0d"
+    },
+    "pdf-lib/LICENSE.md": {
+      "bytes": 1070,
+      "sha256": "f2c9fc00fdb66eb99ac156ba52d734af66d8d309f65753ae809ad34ee2883bcb"
+    },
+    "pdf-lib/pdf-lib.mjs": {
+      "bytes": 1587811,
+      "sha256": "4bd8dd3155d7b1062a161567bf68168c55283bd5fad6a638b16ae028846b52c5"
+    }
+  },
+  "upstream": {
+    "repository": "git+https://github.com/firecrawl/pdf-inspector.git",
+    "package": "@firecrawl/pdf-inspector-wasm",
+    "version": "1.25.2",
+    "tarball": "https://registry.npmjs.org/@firecrawl/pdf-inspector-wasm/-/pdf-inspector-wasm-1.25.2.tgz",
+    "integrity": "sha512-MZGziAWRKjEYY4/RAhj3ETMy9X3nw3R7/LgIs5JmZU5UULTQnXnlsvYGtD+bpYlfkTOTYZjP9PqxS+S/+50nxg=="
+  },
+  "pdfLib": {
+    "repository": "git+https://github.com/Hopding/pdf-lib.git",
+    "package": "pdf-lib",
+    "version": "1.17.1",
+    "tarball": "https://registry.npmjs.org/pdf-lib/-/pdf-lib-1.17.1.tgz",
+    "integrity": "sha512-V/mpyJAoTsN4cnP31vc0wfNA1+p20evqqnap0KLoRUN0Yk/p3wN52DOEsL4oBFcLdb76hlpKPtzJIgo67j/XLw=="
+  }
+}

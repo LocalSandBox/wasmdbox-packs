@@ -1,0 +1,500 @@
+--- a/bin/commands/api.js
++++ b/bin/commands/api.js
+@@ -76,7 +76,8 @@
+             : fs.readFileSync(options.input, 'utf-8');
+           try {
+             body = JSON.parse(raw);
+-          } catch {
++          } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit;
+             body = raw;
+           }
+         }
+@@ -160,6 +161,7 @@
+         }
+         analytics.track('api', true);
+       } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+         analytics.track('api', false);
+         if (jsonMode) {
+           emitJsonError(error);
+--- a/bin/commands/comment.js
++++ b/bin/commands/comment.js
+@@ -236,6 +236,7 @@
+           }
+           inlineProperties = { ...parsed };
+         } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+           throw new Error(`Invalid --inline-properties JSON: ${error.message}`);
+         }
+       }
+--- a/bin/commands/export.js
++++ b/bin/commands/export.js
+@@ -213,6 +213,7 @@
+           await walkTree(node.children, nodeDir);
+         }
+       } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+         failures.push({ id: node.id, title: node.title, error: error.message });
+         console.error(chalk.red(`  Failed: ${node.title} — ${error.message}`));
+       }
+@@ -230,6 +231,7 @@
+     rootDir = await exportPage(rootPage, baseDir);
+     writeExportMarker(fs, path, rootDir, { pageId, title: rootPage.title });
+   } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+     failures.push({ id: rootPage.id, title: rootPage.title, error: error.message });
+     console.error(chalk.red(`  Failed: ${rootPage.title} — ${error.message}`));
+     // Can't continue without root directory
+--- a/bin/commands/properties.js
++++ b/bin/commands/properties.js
+@@ -104,13 +104,15 @@
+         const raw = fs.readFileSync(options.file, 'utf-8');
+         try {
+           value = JSON.parse(raw);
+-        } catch {
++        } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit;
+           throw new Error(`Invalid JSON in file ${options.file}`);
+         }
+       } else {
+         try {
+           value = JSON.parse(options.value);
+-        } catch {
++        } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit;
+           throw new Error('Invalid JSON in --value');
+         }
+       }
+--- a/bin/confluence.js
++++ b/bin/confluence.js
+@@ -82,7 +82,8 @@
+   }
+   try {
+     return JSON.stringify(data, null, 2);
+-  } catch {
++  } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit;
+     return String(data);
+   }
+ }
+@@ -107,7 +108,8 @@
+     console.error(chalk.red('API response:'), apiDetail);
+   }
+   if (onExtra) {
+-    try { onExtra(error); } catch { /* keep error path robust if hint code throws */ }
++    try { onExtra(error); } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit; /* keep error path robust if hint code throws */ }
+   }
+   process.exit(1);
+ }
+@@ -126,6 +128,7 @@
+       const client = new ConfluenceClient(config);
+       await handler({ client, config, analytics, emitJson, wantsJson }, ...actionArgs);
+     } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+       const extra = onError ? (err) => onError(err, ...actionArgs) : null;
+       handleCommandError(analytics, commandName, error, extra);
+     }
+@@ -141,6 +144,7 @@
+     try {
+       await handler({ analytics }, ...actionArgs);
+     } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+       handleCommandError(analytics, commandName, error);
+     }
+   };
+--- a/lib/analytics.js
++++ b/lib/analytics.js
+@@ -44,6 +44,7 @@
+       // Save stats
+       fs.writeFileSync(this.statsFile, JSON.stringify(stats, null, 2));
+     } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+       // Silently fail - analytics should never break the main functionality
+     }
+   }
+@@ -59,6 +60,7 @@
+     try {
+       return JSON.parse(fs.readFileSync(this.statsFile, 'utf8'));
+     } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+       return null;
+     }
+   }
+--- a/lib/config.js
++++ b/lib/config.js
+@@ -299,6 +299,7 @@
+ 
+     return raw;
+   } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+     if (throwOnError) throw error;
+     console.error(chalk.yellow(`⚠ Failed to parse config file at ${CONFIG_FILE}: ${error.message}`));
+     console.error(chalk.yellow('  Run "confluence init" to recreate it.'));
+@@ -341,6 +342,7 @@
+       try {
+         normalizeApiPath(options.apiPath, options.domain || 'example.com');
+       } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+         errors.push(`--api-path is invalid: ${error.message}`);
+       }
+     }
+@@ -517,6 +519,7 @@
+           normalizeApiPath(value, domain);
+           return true;
+         } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+           return error.message;
+         }
+       }
+@@ -718,6 +721,7 @@
+             normalizeApiPath(value, responses.domain);
+             return true;
+           } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+             return error.message;
+           }
+         }
+@@ -858,6 +862,7 @@
+ 
+       saveConfig(configData, profileName);
+     } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+       console.error(chalk.red(`❌ ${error.message}`));
+       process.exit(1);
+     }
+@@ -892,6 +897,7 @@
+     }
+     saveConfig({ ...mergedValues, readOnly, storeTokenInKeychain: useKeychain }, profileName);
+   } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+     console.error(chalk.red(`❌ ${error.message}`));
+     process.exit(1);
+   }
+@@ -934,6 +940,7 @@
+     try {
+       apiPath = normalizeApiPath(envApiPath, envDomain);
+     } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+       if (throwOnError) throw error;
+       console.error(chalk.red(`❌ ${error.message}`));
+       process.exit(1);
+@@ -1056,6 +1063,7 @@
+     try {
+       apiPath = normalizeApiPath(storedConfig.apiPath, trimmedDomain);
+     } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+       if (throwOnError) throw error;
+       console.error(chalk.red(`❌ ${error.message}`));
+       console.log(chalk.yellow('Please rerun "confluence init" to update your API path.'));
+@@ -1091,6 +1099,7 @@
+       plantumlFormat
+     };
+   } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+     if (throwOnError) throw error;
+     console.error(chalk.red('❌ Error reading configuration file:'), error.message);
+     console.log(chalk.yellow('Please run "confluence init" to recreate your configuration.'));
+--- a/lib/confluence-client.js
++++ b/lib/confluence-client.js
+@@ -20,6 +20,7 @@
+   try {
+     return await request();
+   } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+     if (error.response?.status === 404) {
+       return null;
+     }
+@@ -118,6 +119,9 @@
+     this.email = config.email;
+     this.cookie = config.cookie;
+     this.authType = (config.authType || (this.email ? 'basic' : 'bearer')).toLowerCase();
++    if (this.authType === 'basic' && /^sandbox-[a-f0-9]{120}$/.test(config.token || '')) {
++      throw new Error('Basic authentication cannot encode a managed sandbox credential. Use a configured Bearer/Cookie target that preserves the managed placeholder.');
++    }
+     this.forceCloud = !!config.forceCloud;
+     this.mtls = config.mtls;
+     this.apiPath = this.sanitizeApiPath(config.apiPath);
+@@ -318,7 +322,8 @@
+               `Fix with: chmod 600 "${this.mtls.clientKey}"`
+             );
+           }
+-        } catch {
++        } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit;
+           // Ignore stat errors — the read below will surface them
+         }
+       }
+@@ -366,6 +371,7 @@
+             return this.extractPageId(redirectUrl);
+           }
+         } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+           if (error.response && error.response.headers && error.response.headers.location) {
+             return this.extractPageId(error.response.headers.location);
+           }
+@@ -399,6 +405,7 @@
+             return response.data.results[0].id;
+           }
+         } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+           // Ignore error and fall through
+           if (!isJsonMode()) {
+             const status = error?.response?.status;
+@@ -654,6 +661,7 @@
+         username: response.data.username || ''
+       };
+     } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+       // Return full userkey as fallback if user not found
+       return {
+         key: userKey,
+@@ -741,6 +749,7 @@
+       }
+       return null;
+     } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+       return null;
+     }
+   }
+@@ -877,6 +886,7 @@
+       // Replace children macro with markdown list
+       return html.replace(childrenMacroRegex, `\n${childPagesList}\n`);
+     } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+       // If error getting children, just remove the macro
+       console.error(`Error resolving children macro: ${error.message}`);
+       return html.replace(childrenMacroRegex, '');
+@@ -1395,6 +1405,7 @@
+       const existing = await this.client.get(`/content/${pageId}/property/${encodedKey}`);
+       version = existing.data.version.number + 1;
+     } catch (err) {
++      if (globalThis.__wasmdboxCliIsExit?.(err)) throw err;
+       if (!err.response || err.response.status !== 404) {
+         throw err;
+       }
+@@ -1702,6 +1713,7 @@
+           : `/content/${pageId}/version`;
+         response = await this.client.get(url, { params: { start, limit } });
+       } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+         const status = error.response && error.response.status;
+         if (!useExperimental && (status === 404 || status === 405)) {
+           useExperimental = true;
+@@ -1747,6 +1759,7 @@
+       await this.client.delete(`/content/${pageId}/version/${n}`);
+       return { id: String(pageId), versionNumber: n, viaExperimental: false };
+     } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+       const status = error.response && error.response.status;
+       if (status !== 404 && status !== 405) {
+         throw error;
+@@ -1792,6 +1805,7 @@
+         deleted += 1;
+         onProgress({ kind: 'deleted', versionNumber: n, viaExperimental: res.viaExperimental });
+       } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+         const detail = error.response
+           ? `HTTP ${error.response.status} ${error.response.statusText || ''}`.trim()
+           : error.message;
+@@ -2100,6 +2114,7 @@
+         // Recurse into this child's subtree
+         await this.copyChildrenRecursive(child.id, newPage.id, currentDepth + 1, opts, result);
+       } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+         if (!quiet && onProgress) {
+           const status = error?.response?.status;
+           const statusText = error?.response?.statusText;
+@@ -2263,7 +2278,8 @@
+     }
+     try {
+       return new URL(`${this.protocol}://${this.domain}`).origin;
+-    } catch {
++    } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit;
+       return null;
+     }
+   }
+@@ -2275,7 +2291,8 @@
+     }
+     try {
+       return new URL(url).origin === expected;
+-    } catch {
++    } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit;
+       return false;
+     }
+   }
+@@ -2287,7 +2304,8 @@
+     let actualOrigin;
+     try {
+       actualOrigin = new URL(url).origin;
+-    } catch {
++    } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit;
+       actualOrigin = String(url);
+     }
+     const expectedOrigin = this.configuredOrigin() ?? `${this.protocol}://${this.domain}`;
+@@ -2346,7 +2364,8 @@
+ 
+     try {
+       return new URL(nextLink, this.v2BaseUrl()).searchParams.get('cursor');
+-    } catch {
++    } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit;
+       return null;
+     }
+   }
+--- a/lib/netrc.js
++++ b/lib/netrc.js
+@@ -99,6 +99,7 @@
+   try {
+     data = fs.readFileSync(filePath, 'utf8');
+   } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+     if (error.code === 'ENOENT') {
+       return null;
+     }
+--- a/lib/pi/command-runner.js
++++ b/lib/pi/command-runner.js
+@@ -107,7 +107,8 @@
+     if (depth < 4) {
+       try {
+         return JSON.stringify(redactJsonValue(JSON.parse(value), env, depth + 1));
+-      } catch {
++      } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit;
+         // Preserve non-JSON strings while redacting credential-shaped text.
+       }
+     }
+@@ -209,7 +210,8 @@
+       sigkillRequested = true;
+       try {
+         child.kill('SIGKILL');
+-      } catch {
++      } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit;
+         // Ignore kill races; close() will settle if the child already exited.
+       }
+     };
+@@ -220,7 +222,8 @@
+       terminationReason = terminationReason || reason;
+       try {
+         child.kill('SIGTERM');
+-      } catch {
++      } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit;
+         // Ignore kill races; close() will settle if the child already exited.
+       }
+       if (escalationTimer === null) {
+@@ -256,6 +259,7 @@
+         shell: false,
+       });
+     } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+       settleReject(makeError(ERROR_CODES.SPAWN_FAILED, `Confluence CLI failed to start: ${error.message}`, { cause: error }));
+       return;
+     }
+@@ -339,6 +343,7 @@
+             json,
+           });
+         } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+           settleReject(makeError(ERROR_CODES.INVALID_JSON, `Confluence CLI returned invalid JSON: ${error.message}`, { cause: error }));
+         }
+         return;
+--- a/lib/pi/preflight.js
++++ b/lib/pi/preflight.js
+@@ -504,7 +504,8 @@
+ function statAttachment(file) {
+   try {
+     return fs.statSync(file).size;
+-  } catch {
++  } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit;
+     return undefined;
+   }
+ }
+--- a/lib/pi/write-authorization.js
++++ b/lib/pi/write-authorization.js
+@@ -214,6 +214,7 @@
+         throw projectError('Path must stay inside the project directory.');
+       }
+     } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+       if (error.code !== 'ENOENT') {
+         throw error;
+       }
+@@ -287,6 +288,7 @@
+     try {
+       canonicalPath = fs.realpathSync(snapshot.path);
+     } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+       throw makeError('STALE_FILE', 'File snapshot changed after confirmation.');
+     }
+ 
+@@ -383,7 +385,8 @@
+   let parsed;
+   try {
+     parsed = JSON.parse(text);
+-  } catch {
++  } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit;
+     throw makeError('PAYLOAD_INVALID', 'Property value file must contain valid JSON.');
+   }
+   const propertyBytes = byteLength(JSON.stringify(parsed));
+@@ -526,6 +529,7 @@
+       }
+       throw cancellationError('Write confirmation was cancelled.');
+     } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+       if (isAbortError(error)) {
+         throw cancellationError('Write confirmation was cancelled.');
+       }
+@@ -551,6 +555,7 @@
+     }
+     throw confirmationMismatchError('Confirmation phrase did not match exactly.');
+   } catch (error) {
++      if (globalThis.__wasmdboxCliIsExit?.(error)) throw error;
+     if (isAbortError(error)) {
+       throw cancellationError('Write confirmation was cancelled.');
+     }
+--- a/lib/plantuml-codec.js
++++ b/lib/plantuml-codec.js
+@@ -17,7 +17,8 @@
+   if (!trimmed) return null;
+   try {
+     return decodeURIComponent(inflateRawSync(Buffer.from(trimmed, 'base64'), { maxOutputLength: MAX_INFLATED_BYTES }).toString('utf-8'));
+-  } catch {
++  } catch (wasmdboxExit) {
++      if (globalThis.__wasmdboxCliIsExit?.(wasmdboxExit)) throw wasmdboxExit;
+     return null;
+   }
+ }
+--- a/lib/stdin-utils.js
++++ b/lib/stdin-utils.js
+@@ -1,10 +1,7 @@
++// EdgeJS 0.1.4 does not deliver piped stdin through Readable events.
++// These noninteractive CLI commands consume stdin once, through the WASI fd.
+ async function readStdin() {
+-  process.stdin.setEncoding('utf8');
+-  let data = '';
+-  for await (const chunk of process.stdin) {
+-    data += chunk;
+-  }
+-  return data;
++  return require('fs').readFileSync(0, 'utf8');
+ }
+ 
+ module.exports = { readStdin };
+--- a/lib/storage-walker.js
++++ b/lib/storage-walker.js
+@@ -58,6 +58,7 @@
+       try {
+         return String.fromCodePoint(code);
+       } catch (_) {
++      if (globalThis.__wasmdboxCliIsExit?.(_)) throw _;
+         return match;
+       }
+     }

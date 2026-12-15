@@ -1,0 +1,14 @@
+{
+  "name": "wasmdbox-packs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Independent relocatable EROFS CLI tool packs for wasmdbox v2 resident Linux machines",
+  "engines": {
+    "node": ">=24.20"
+  },
+  "scripts": {
+    "build": "node scripts/build-pack.mjs"
+  }
+}

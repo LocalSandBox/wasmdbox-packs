@@ -1,0 +1,11 @@
+{
+  "id": "confluence",
+  "version": "2.25.3-wasix.1",
+  "license": "MIT",
+  "upstream": {
+    "repository": "https://github.com/pchuri/confluence-cli",
+    "tag": "v2.25.3",
+    "commit": "0a841d251cc6b18948d59564d598ac765c9a4a0c"
+  },
+  "payload": ["bin", "lib", "package.json", "LICENSE", "plugins"]
+}
