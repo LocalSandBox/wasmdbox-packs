@@ -11,7 +11,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 
 export const INPUT_LIMIT = 32 * 1024 * 1024;
 export const PARSER = Object.freeze({
@@ -58,7 +57,7 @@ export function parseArguments(args) {
   )
     throw failure(
       "invalidArguments",
-      "Usage: pdfdoc build|page <input.pdf> --pages N|A-B --out /tmp-files/...",
+      "Usage: pdfdoc build|page <input.pdf> --pages N|A-B --out <output-path>",
     );
   const flags = {};
   for (let i = 0; i < rest.length; i += 2) {
@@ -81,8 +80,8 @@ export function parseArguments(args) {
       "--out is required; page also requires --pages",
     );
   const out = resolve(flags["--out"]);
-  if (!out.startsWith("/tmp-files/"))
-    throw failure("invalidArguments", "--out must be below /tmp-files");
+  if (out === "/")
+    throw failure("invalidArguments", "--out must not be the filesystem root");
   return {
     action,
     input,
@@ -315,6 +314,7 @@ export async function runPdfdoc(options, dependencies) {
     }
     if (
       cached?.sha256 === hash &&
+      cached?.sourcePath === options.sourcePath &&
       JSON.stringify(cached.parser) === JSON.stringify(PARSER) &&
       cached.page?.page === n &&
       cached.page?.file === file &&
@@ -384,7 +384,12 @@ export async function runPdfdoc(options, dependencies) {
     write(join(options.out, file), rendered.content);
     write(
       metadataFile,
-      JSON.stringify({ sha256: hash, parser: PARSER, page: entry }),
+      JSON.stringify({
+        sha256: hash,
+        sourcePath: options.sourcePath,
+        parser: PARSER,
+        page: entry,
+      }),
     );
     pages.push(entry);
     parsed++;
@@ -426,7 +431,7 @@ async function main() {
     }
     if (options.action === "help") {
       console.log(
-        "pdfdoc build <input.pdf> [--pages 1-10] --out /tmp-files/dir\npdfdoc page <input.pdf> --pages N|A-B --out /tmp-files/page.pdf\nOne-based inclusive ranges, at most 10 pages. Offline; no OCR. Delete a cached page .md to rebuild it.",
+        "pdfdoc build <input.pdf> [--pages 1-10] --out <out-dir>\npdfdoc page <input.pdf> --pages N|A-B --out <out.pdf>\nOne-based inclusive ranges, at most 10 pages. Offline; no OCR. Delete a cached page .md to rebuild it.",
       );
       return;
     }
@@ -463,8 +468,4 @@ async function main() {
   }
 }
 
-if (
-  process.argv[1] &&
-  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-)
-  await main();
+if (import.meta.main) await main();

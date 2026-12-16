@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const recipesDir = join(root, 'recipes');
 const ALL_PACKS = ['gws', 'jira', 'confluence', 'jiti', 'anydoc', 'pdfdoc'];
+const DETERMINISTIC_EROFS_UUID = '00000000-0000-0000-0000-000000000000';
 
 function parseArgs(argv) {
   let outDir = join(root, '.artifacts/packs');
@@ -37,6 +38,10 @@ function parseArgs(argv) {
     }
   }
   return { outDir, packs: [...new Set(selected.length ? selected : ALL_PACKS)] };
+}
+
+function sha256Buffer(buf) {
+  return createHash('sha256').update(buf).digest('hex');
 }
 
 async function sha256File(filePath) {
@@ -68,9 +73,11 @@ function hasNativeMkfsErofs() {
 function packDirectoryToErofs(srcDir, outFile, label) {
   mkdirSync(dirname(outFile), { recursive: true });
   if (hasNativeMkfsErofs()) {
-    execFileSync('mkfs.erofs', ['-L', label, '-zlz4hc', '-T', '0', '--all-root', outFile, srcDir], {
-      stdio: 'inherit',
-    });
+    execFileSync(
+      'mkfs.erofs',
+      ['-U', DETERMINISTIC_EROFS_UUID, '-L', label, '-zlz4hc', '-T', '0', '--all-root', outFile, srcDir],
+      { stdio: 'inherit' },
+    );
     return;
   }
   const outDir = dirname(outFile);
@@ -89,8 +96,9 @@ function packDirectoryToErofs(srcDir, outFile, label) {
       'debian:trixie-slim',
       'bash',
       '-c',
-      `set -euo pipefail; DEBIAN_FRONTEND=noninteractive apt-get update -qq >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends erofs-utils >/dev/null; mkfs.erofs -L "$1" -zlz4hc -T 0 --all-root "/out/$2" /src`,
+      'set -euo pipefail; DEBIAN_FRONTEND=noninteractive apt-get update -qq >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends erofs-utils >/dev/null; mkfs.erofs -U "$1" -L "$2" -zlz4hc -T 0 --all-root "/out/$3" /src',
       'mkpack',
+      DETERMINISTIC_EROFS_UUID,
       label,
       outName,
     ],
@@ -108,88 +116,78 @@ function cloneAtCommit(repoUrl, commit, destDir) {
   if (head !== commit) throw new Error(`Expected commit ${commit}, got ${head}`);
 }
 
-async function fetchVerifiedTarball(url, expectedIntegrity) {
+async function fetchVerifiedBytes(url, verifyFn) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to fetch ${url}: HTTP ${res.status}`);
   const bytes = Buffer.from(await res.arrayBuffer());
-  const actual = `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
-  if (actual !== expectedIntegrity) {
-    throw new Error(`Integrity mismatch for ${url} (expected ${expectedIntegrity}, got ${actual})`);
-  }
+  verifyFn(bytes, url);
   return bytes;
 }
 
-function verifyExtractedFiles(dir, filesMap) {
-  for (const [rel, meta] of Object.entries(filesMap)) {
-    const full = join(dir, rel);
-    const bytes = readFileSync(full);
-    if (bytes.length !== meta.bytes) {
-      throw new Error(`Size mismatch for ${rel}: expected ${meta.bytes}, got ${bytes.length}`);
+async function fetchVerifiedSha512Tarball(url, expectedIntegrity) {
+  return fetchVerifiedBytes(url, (bytes, src) => {
+    const actual = `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
+    if (actual !== expectedIntegrity) {
+      throw new Error(`Integrity mismatch for ${src} (expected ${expectedIntegrity}, got ${actual})`);
     }
-    const digest = createHash('sha256').update(bytes).digest('hex');
-    if (digest !== meta.sha256) {
-      throw new Error(`SHA-256 mismatch for ${rel}: expected ${meta.sha256}, got ${digest}`);
-    }
-  }
+  });
 }
 
-async function buildGws(staging, packRoot) {
-  const recipeDir = join(recipesDir, 'gws');
-  const meta = JSON.parse(readFileSync(join(recipeDir, 'recipe.json'), 'utf8'));
-  const srcDir = join(staging, 'src');
-  cloneAtCommit(meta.upstream.repository, meta.upstream.commit, srcDir);
-  execFileSync('git', ['apply', '--check', join(recipeDir, 'headless.patch')], { cwd: srcDir, stdio: 'inherit' });
-  execFileSync('git', ['apply', join(recipeDir, 'headless.patch')], { cwd: srcDir, stdio: 'inherit' });
+async function fetchVerifiedSha256Tarball(url, expectedSha256) {
+  return fetchVerifiedBytes(url, (bytes, src) => {
+    const actual = sha256Buffer(bytes);
+    if (actual !== expectedSha256) {
+      throw new Error(`SHA-256 mismatch for ${src} (expected ${expectedSha256}, got ${actual})`);
+    }
+  });
+}
+
+function copyLicenseFile(srcFile, packRoot, id, destName = 'LICENSE') {
+  if (!existsSync(srcFile)) {
+    throw new Error(`Missing upstream license file for ${id}: ${srcFile}`);
+  }
+  const licenseDir = join(packRoot, 'share/licenses', id);
+  mkdirSync(licenseDir, { recursive: true });
+  copyFileSync(srcFile, join(licenseDir, destName));
+}
+
+async function buildGws(meta, staging, packRoot) {
+  const bytes = await fetchVerifiedSha256Tarball(meta.release.url, meta.release.sha256);
+  const tgz = join(staging, 'gws.tar.gz');
+  const extractDir = join(staging, 'extracted');
+  writeFileSync(tgz, bytes);
+  mkdirSync(extractDir, { recursive: true });
+  execFileSync('tar', ['-xzf', tgz, '-C', extractDir], { stdio: 'inherit' });
+
+  const builtBin = join(extractDir, 'gws');
+  const actualBinSha = sha256Buffer(readFileSync(builtBin));
+  if (actualBinSha !== meta.release.binarySha256) {
+    throw new Error(
+      `Extracted gws binary SHA-256 mismatch (expected ${meta.release.binarySha256}, got ${actualBinSha})`,
+    );
+  }
 
   const binDir = join(packRoot, 'bin');
   mkdirSync(binDir, { recursive: true });
   const targetBin = join(binDir, 'gws');
-
-  if (process.platform === 'linux' && process.arch === 'arm64' && spawnSync('which', ['cargo'], { stdio: 'ignore' }).status === 0) {
-    execFileSync(
-      'cargo',
-      ['build', '--release', '-p', 'google-workspace-cli', '--no-default-features', '--features', 'wasix'],
-      { cwd: srcDir, stdio: 'inherit' },
-    );
-    const built = join(srcDir, 'target/release/gws');
-    spawnSync('strip', [built], { stdio: 'ignore' });
-    copyFileSync(built, targetBin);
-  } else {
-    execFileSync(
-      'docker',
-      [
-        'run',
-        '--rm',
-        '--platform',
-        'linux/arm64',
-        '-v',
-        `${srcDir}:/src`,
-        '-v',
-        `${binDir}:/out`,
-        '-w',
-        '/src',
-        'rust:1.86-slim-bookworm',
-        'bash',
-        '-c',
-        'set -euo pipefail; apt-get update -qq >/dev/null; apt-get install -y -qq --no-install-recommends pkg-config libssl-dev ca-certificates >/dev/null; cargo build --release -p google-workspace-cli --no-default-features --features wasix; strip target/release/gws || true; cp target/release/gws /out/gws',
-      ],
-      { stdio: 'inherit' },
-    );
-  }
+  copyFileSync(builtBin, targetBin);
   chmodSync(targetBin, 0o755);
+  copyLicenseFile(join(extractDir, 'LICENSE'), packRoot, 'gws');
   return { version: meta.version, commands: ['gws'] };
 }
 
-async function buildNodeCli(id, staging, packRoot) {
-  const recipeDir = join(recipesDir, id);
-  const meta = JSON.parse(readFileSync(join(recipeDir, 'recipe.json'), 'utf8'));
+async function buildNodeCli(id, recipeDir, meta, staging, packRoot) {
   const srcDir = join(staging, 'src');
   cloneAtCommit(meta.upstream.repository, meta.upstream.commit, srcDir);
-  if (!readFileSync(join(srcDir, 'package-lock.json')).equals(readFileSync(join(recipeDir, 'package-lock.json')))) {
-    throw new Error(`Upstream package-lock.json differs from reviewed recipe for ${id}`);
+  const actualLockSha = sha256Buffer(readFileSync(join(srcDir, 'package-lock.json')));
+  if (actualLockSha !== meta.upstream.packageLockSha256) {
+    throw new Error(
+      `Upstream package-lock.json SHA-256 mismatch for ${id} (expected ${meta.upstream.packageLockSha256}, got ${actualLockSha})`,
+    );
   }
-  execFileSync('git', ['apply', '--check', join(recipeDir, 'compat.patch')], { cwd: srcDir, stdio: 'inherit' });
-  execFileSync('git', ['apply', join(recipeDir, 'compat.patch')], { cwd: srcDir, stdio: 'inherit' });
+  const patchPath = join(recipeDir, 'basic-auth-guard.patch');
+  execFileSync('git', ['apply', '--check', patchPath], { cwd: srcDir, stdio: 'inherit' });
+  execFileSync('git', ['apply', patchPath], { cwd: srcDir, stdio: 'inherit' });
   execFileSync(
     'npm',
     ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org'],
@@ -207,15 +205,12 @@ async function buildNodeCli(id, staging, packRoot) {
     recursive: true,
     filter: p => !p.split(/[\\/]/).includes('.bin'),
   });
-  copyFileSync(join(recipesDir, 'node-cli/runtime.cjs'), join(pkgDst, 'pack-runtime.cjs'));
-  copyFileSync(join(recipeDir, 'entry.cjs'), join(pkgDst, 'pack-entry.cjs'));
-  writeRelocatableNodeWrapper(binDir, id, `pkgs/${id}/pack-entry.cjs`);
+  copyLicenseFile(join(srcDir, 'LICENSE'), packRoot, id);
+  writeRelocatableNodeWrapper(binDir, id, `pkgs/${id}/${meta.entry}`);
   return { version: meta.version, commands: [id] };
 }
 
-async function buildNpmTarballCli(id, staging, packRoot) {
-  const recipeDir = join(recipesDir, id);
-  const meta = JSON.parse(readFileSync(join(recipeDir, 'recipe.json'), 'utf8'));
+async function buildNpmTarballCli(id, recipeDir, meta, staging, packRoot) {
   const pkgDst = join(packRoot, 'pkgs', id);
   const upstreamDst = join(pkgDst, 'upstream');
   const binDir = join(packRoot, 'bin');
@@ -228,14 +223,12 @@ async function buildNpmTarballCli(id, staging, packRoot) {
       ['inspector', meta.upstream],
       ['pdf-lib', meta.pdfLib],
     ]) {
-      const bytes = await fetchVerifiedTarball(dep.tarball, dep.integrity);
+      const bytes = await fetchVerifiedSha512Tarball(dep.tarball, dep.integrity);
       const tgz = join(staging, `${depName}.tgz`);
       writeFileSync(tgz, bytes);
       const files =
         depName === 'inspector'
-          ? Object.keys(meta.files)
-              .filter(f => !f.startsWith('pdf-lib/'))
-              .map(f => [`package/${f}`, f])
+          ? meta.inspectorFiles.map(f => [`package/${f}`, f])
           : [
               ['package/dist/pdf-lib.esm.js', 'pdf-lib/pdf-lib.mjs'],
               ['package/LICENSE.md', 'pdf-lib/LICENSE.md'],
@@ -245,16 +238,17 @@ async function buildNpmTarballCli(id, staging, packRoot) {
         writeFileSync(join(upstreamDst, target), content);
       }
     }
-    verifyExtractedFiles(upstreamDst, meta.files);
+    copyLicenseFile(join(upstreamDst, 'LICENSE'), packRoot, id);
+    copyLicenseFile(join(upstreamDst, 'pdf-lib/LICENSE.md'), packRoot, id, 'pdf-lib-LICENSE.md');
   } else {
-    const bytes = await fetchVerifiedTarball(meta.upstream.tarball, meta.upstream.integrity);
+    const bytes = await fetchVerifiedSha512Tarball(meta.upstream.tarball, meta.upstream.integrity);
     const tgz = join(staging, `${id}.tgz`);
     writeFileSync(tgz, bytes);
     const extractDir = join(staging, 'extracted');
     mkdirSync(extractDir, { recursive: true });
     execFileSync('tar', ['-xzf', tgz, '-C', extractDir], { stdio: 'inherit' });
-    verifyExtractedFiles(join(extractDir, 'package'), meta.files);
     cpSync(join(extractDir, 'package'), upstreamDst, { recursive: true });
+    copyLicenseFile(join(upstreamDst, 'LICENSE'), packRoot, id);
   }
 
   copyFileSync(join(recipeDir, 'cli.mjs'), join(pkgDst, 'cli.mjs'));
@@ -264,20 +258,31 @@ async function buildNpmTarballCli(id, staging, packRoot) {
 
 async function buildPack(id, outDir) {
   console.log(`\n=== Building independent CLI pack "${id}" ===`);
+  const recipeDir = join(recipesDir, id);
+  const meta = JSON.parse(readFileSync(join(recipeDir, 'recipe.json'), 'utf8'));
   const staging = mkdtempSync(join(tmpdir(), `wasmdbox-pack-${id}-`));
   try {
     const packRoot = join(staging, 'pack');
     mkdirSync(packRoot, { recursive: true });
 
     let info;
-    if (id === 'gws') info = await buildGws(staging, packRoot);
-    else if (id === 'jira' || id === 'confluence') info = await buildNodeCli(id, staging, packRoot);
-    else info = await buildNpmTarballCli(id, staging, packRoot);
+    if (id === 'gws') info = await buildGws(meta, staging, packRoot);
+    else if (id === 'jira' || id === 'confluence') info = await buildNodeCli(id, recipeDir, meta, staging, packRoot);
+    else info = await buildNpmTarballCli(id, recipeDir, meta, staging, packRoot);
 
-    writeFileSync(
-      join(packRoot, 'pack.json'),
-      JSON.stringify({ schemaVersion: 1, name: id, version: info.version, commands: info.commands }) + '\n',
-    );
+    const metadataJson =
+      JSON.stringify({
+        schemaVersion: 1,
+        name: id,
+        version: info.version,
+        license: meta.license,
+        commands: info.commands,
+      }) + '\n';
+    writeFileSync(join(packRoot, 'pack.json'), metadataJson);
+    const sharedMetaDir = join(packRoot, 'share/wasmdbox-packs');
+    mkdirSync(sharedMetaDir, { recursive: true });
+    writeFileSync(join(sharedMetaDir, `${id}.json`), metadataJson);
+
     const label = `pack:${id}`.slice(0, 15);
     const outFile = join(outDir, `pack-${id}.erofs`);
     packDirectoryToErofs(packRoot, outFile, label);

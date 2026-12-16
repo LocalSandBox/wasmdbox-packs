@@ -1,21 +1,21 @@
 # wasmdbox-packs
 
-Independent, relocatable read-only EROFS CLI tool packs built via GitHub Actions (`ubuntu-24.04-arm`) for [`wasmdbox`](https://github.com/LocalSandBox/wasmdbox) v2 resident Linux machines.
+Independent, relocatable read-only EROFS CLI tool packs built and verified on live `LinuxMachine` instances via GitHub Actions (`ubuntu-24.04-arm`) for [`wasmdbox`](https://github.com/LocalSandBox/wasmdbox) v2 resident Linux machines.
 
 ## Packs
 
-Each CLI is built in its own parallel CI job and released as an independent `.erofs` asset with pinned SHA-256 in `packs-manifest.json`:
+Each CLI is built in its own parallel CI job, verified end-to-end inside a booted `wasmdbox@2.0.0` Debian 13 arm64 `LinuxMachine`, and released as an independent `.erofs` asset with pinned SHA-256 in `packs-manifest.json`:
 
-- `pack-gws.erofs` — Google Workspace CLI (`googleworkspace/cli` v0.22.5, headless token-only patch, native arm64 ELF)
-- `pack-jira.erofs` — Jira CLI (`pchuri/jira-cli` v2.12.0, compat patch)
-- `pack-confluence.erofs` — Confluence CLI (`pchuri/confluence-cli` v2.25.3, compat patch)
+- `pack-gws.erofs` — Google Workspace CLI (`googleworkspace/cli` v0.22.5, static `aarch64-unknown-linux-musl` upstream release)
+- `pack-jira.erofs` — Jira CLI (`pchuri/jira-cli` v2.12.0, with 3-line Basic-auth placeholder guard)
+- `pack-confluence.erofs` — Confluence CLI (`pchuri/confluence-cli` v2.25.3, with 3-line Basic-auth placeholder guard)
 - `pack-jiti.erofs` — `jiti` v2.7.0 TypeScript runner
-- `pack-anydoc.erofs` — `@firecrawl/anydoc-wasm` v0.2.4 document-to-Markdown CLI
-- `pack-pdfdoc.erofs` — `@firecrawl/pdf-inspector-wasm` v1.25.2 + `pdf-lib` v1.17.1 PDF CLI
+- `pack-anydoc.erofs` — `@firecrawl/anydoc-wasm` v0.2.4 offline document-to-Markdown CLI
+- `pack-pdfdoc.erofs` — `@firecrawl/pdf-inspector-wasm` v1.25.2 + `pdf-lib` v1.17.1 offline PDF inspection & page-splitting CLI
 
 ## Consumption in `wasmdbox` v2
 
-Mount packs independently or logically merge all CLI packs into a single read-only `/opt/wasmdbox` tree via `overlayfs` (zero host recompression, no 16-disk limit):
+Mount packs independently or logically merge all CLI packs into a single read-only `/opt/wasmdbox` tree via `overlayfs` (zero host recompression, no block-device slot limit):
 
 ```ts
 import { LinuxMachine } from 'wasmdbox';
@@ -35,9 +35,10 @@ const vm = await LinuxMachine.boot({
 });
 ```
 
-## Build Locally
+## Build and Test Locally
 
 ```bash
-node scripts/build-pack.mjs jiti anydoc pdfdoc
-node scripts/build-pack.mjs all
+npm install
+npm run build -- all
+npm test
 ```

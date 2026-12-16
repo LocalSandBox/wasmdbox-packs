@@ -10,7 +10,7 @@ on:
         required: false
         default: 'all'
       release_tag:
-        description: 'Optional GitHub Release tag (e.g. packs-v1.0.0). Leave empty for workflow artifacts only.'
+        description: 'Optional new GitHub Release tag (e.g. packs-v1.1.0). Requires packs=all.'
         required: false
         default: ''
 
@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      is_full_set: ${{ steps.plan.outputs.is_full_set }}
       release_tag: ${{ steps.plan.outputs.release_tag }}
     steps:
       - name: Compute matrix
@@ -41,19 +42,39 @@ jobs:
           for (const p of packs) {
             if (!ALL.includes(p)) throw new Error(`Unsupported pack: ${p}`);
           }
+          const isFullSet = ALL.every(p => packs.includes(p));
           const releaseTag =
             process.env.REF_TYPE === 'tag' && process.env.REF_NAME.startsWith('packs-v')
               ? process.env.REF_NAME
               : process.env.INPUT_TAG.trim();
+          if (releaseTag && !isFullSet) {
+            throw new Error('Publishing a GitHub Release requires building the full pack set (packs=all).');
+          }
           appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(packs)}\n`);
+          appendFileSync(process.env.GITHUB_OUTPUT, `is_full_set=${isFullSet}\n`);
           appendFileSync(process.env.GITHUB_OUTPUT, `release_tag=${releaseTag}\n`);
           JS
 
+  unit:
+    name: Unit and hygiene checks
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run test:unit
+
   build:
     name: Build pack (${{ matrix.pack }})
-    needs: plan
+    needs: [plan, unit]
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -69,10 +90,7 @@ jobs:
       - name: Install native erofs-utils
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends erofs-utils pkg-config libssl-dev
-      - name: Install Rust toolchain for gws
-        if: matrix.pack == 'gws'
-        uses: dtolnay/rust-toolchain@stable
+          sudo apt-get install -y -qq --no-install-recommends erofs-utils
       - name: Build pack-${{ matrix.pack }}.erofs
         run: node scripts/build-pack.mjs "${{ matrix.pack }}" --out .artifacts/packs
       - name: Upload pack-${{ matrix.pack }}.erofs
@@ -83,9 +101,44 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  e2e:
+    name: Live LinuxMachine release gate
+    needs: [plan, build]
+    if: needs.plan.outputs.is_full_set == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Download exact built CLI packs
+        uses: actions/download-artifact@v7
+        with:
+          pattern: cli-pack-*
+          merge-multiple: true
+          path: .artifacts/packs
+      - name: Cache verified wasmdbox base images
+        uses: actions/cache@v4
+        with:
+          path: .cache/wasmdbox-images
+          key: wasmdbox-base-images-${{ hashFiles('tests/fixtures/wasmdbox-images.json') }}
+      - name: Allow unprivileged port 443 for cold Discovery E2E
+        run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443
+      - run: npm ci --ignore-scripts
+      - run: npm test
+
   assemble:
     name: Generate manifest and publish release
-    needs: [plan, build]
+    needs: [plan, build, e2e]
+    if: >-
+      always() &&
+      needs.plan.result == 'success' &&
+      needs.build.result == 'success' &&
+      (needs.plan.outputs.is_full_set != 'true' || needs.e2e.result == 'success')
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     permissions:
@@ -165,16 +218,16 @@ jobs:
           path: .artifacts/release-packs/*
           if-no-files-found: error
           retention-days: 30
-      - name: Create or update GitHub Release
+      - name: Create immutable GitHub Release
         if: needs.plan.outputs.release_tag != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.plan.outputs.release_tag }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" .artifacts/release-packs/* --clobber
-          else
-            gh release create "$RELEASE_TAG" .artifacts/release-packs/* \
-              --title "$RELEASE_TAG" \
-              --notes-file .artifacts/release-packs/SHA256SUMS.txt
+            echo "Release $RELEASE_TAG already exists; refusing to overwrite existing release assets." >&2
+            exit 1
           fi
+          gh release create "$RELEASE_TAG" .artifacts/release-packs/* \
+            --title "$RELEASE_TAG" \
+            --notes-file .artifacts/release-packs/SHA256SUMS.txt

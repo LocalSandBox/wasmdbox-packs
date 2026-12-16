@@ -1,6 +1,6 @@
 {
   "id": "jiti",
-  "version": "2.7.0-wasix.1",
+  "version": "2.7.0",
   "license": "MIT",
   "upstream": {
     "repository": "https://github.com/unjs/jiti",
@@ -8,71 +8,5 @@
     "version": "2.7.0",
     "tarball": "https://registry.npmjs.org/jiti/-/jiti-2.7.0.tgz",
     "integrity": "sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ=="
-  },
-  "files": {
-    "LICENSE": {
-      "bytes": 1078,
-      "sha256": "46231df5a7733c3f52f11b71f3df61813007745b62b09031acfb45fb42d75082"
-    },
-    "dist/babel.cjs": {
-      "bytes": 1526691,
-      "sha256": "b3bc89a8dc40860fb6a7a78512bdfe5976c6253e6ded74b7d96ece803cac8701"
-    },
-    "dist/jiti.cjs": {
-      "bytes": 190082,
-      "sha256": "a0b3b8d5e06a0519c66b62179e29200533057920f6f11370546e979dacd24c49"
-    },
-    "lib/jiti.cjs": {
-      "bytes": 646,
-      "sha256": "a80e7f04d21d4ef5c540287e41d6ab36dbff73132620e1894cd83425bb1e62a7"
-    },
-    "lib/jiti.d.cts": {
-      "bytes": 266,
-      "sha256": "0ff093eb02ee92fa46ddeef99c3bf58518bf7dd7ae502c118701908ab5bdca9d"
-    },
-    "package.json": {
-      "bytes": 4784,
-      "sha256": "aab8aafc42d9aeec14a6e2fe0e15ea1514c0c205a624055a7e776f2ec456283c"
-    },
-    "README.md": {
-      "bytes": 8558,
-      "sha256": "5c548c17b8eaa50ba090dab41baeea23cce50eac41e70bec34037727b7e0e881"
-    },
-    "lib/jiti-cli.mjs": {
-      "bytes": 794,
-      "sha256": "8829aad7e953f97ef9e25782c99eafa013efa0c36db7c2ffebcc140bd8eeaf54"
-    },
-    "lib/jiti-hooks.mjs": {
-      "bytes": 3563,
-      "sha256": "77ae6f21746a3fe3ab7897f3c6ebf38d1b880720cf588a66aa8fc85c5afa7fb7"
-    },
-    "lib/jiti-native.mjs": {
-      "bytes": 3103,
-      "sha256": "041dbe425c05afb43cbc4d3058dc1d74e420660d1b33d415a190e7480ef11587"
-    },
-    "lib/jiti-register.mjs": {
-      "bytes": 172,
-      "sha256": "11e95e8927697942853bc80599c990c000be9a0000156043d5fe920e1f9dabfc"
-    },
-    "lib/jiti-static.mjs": {
-      "bytes": 562,
-      "sha256": "0d873b8be0c9e08e1136ea428175de8cf8a200c67b6b83283a009b3f46ff4a3a"
-    },
-    "lib/jiti.mjs": {
-      "bytes": 624,
-      "sha256": "48a7909df16a2a93e814d2c7a6f105eea7b291ae6bcb968fb2ca21a37cb61b1e"
-    },
-    "lib/jiti-register.d.mts": {
-      "bytes": 50,
-      "sha256": "a7ffb8ae0c0df2c451719ef5f2f2458075dab8625ab80c74c53a02187ab7264f"
-    },
-    "lib/jiti.d.mts": {
-      "bytes": 168,
-      "sha256": "c6c2f7ca8e09b0020387e38962dcafba007738506197c0098c58db9f365eeb84"
-    },
-    "lib/types.d.ts": {
-      "bytes": 10152,
-      "sha256": "90d87e4d7f5af338fcb1004ae9de9d54d08c04e93df1c2fd655d426ee1238429"
-    }
   }
 }

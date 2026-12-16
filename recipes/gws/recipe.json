@@ -6,5 +6,11 @@
     "repository": "https://github.com/googleworkspace/cli",
     "tag": "v0.22.5",
     "commit": "705fb0ecac6f4249679958f6325b809b63fdde17"
+  },
+  "release": {
+    "target": "aarch64-unknown-linux-musl",
+    "url": "https://github.com/googleworkspace/cli/releases/download/v0.22.5/google-workspace-cli-aarch64-unknown-linux-musl.tar.gz",
+    "sha256": "e700fe63524932b10ec2130b47ece90aa850e66005fe52ccfc4cf8767bf9919a",
+    "binarySha256": "8afdc49dc086b7f914a247bbb609f5e847b1f9ed804c85b1b55882485cf64b45"
   }
 }

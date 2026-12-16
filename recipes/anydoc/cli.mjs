@@ -1,6 +1,5 @@
 import { closeSync, openSync, readFileSync, readSync } from "node:fs";
-import { extname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { extname } from "node:path";
 
 export const INPUT_LIMIT = 32 * 1024 * 1024;
 export const OUTPUT_LIMIT = 32 * 1024 * 1024;
@@ -18,7 +17,7 @@ export const FORMATS = Object.freeze([
   "odp",
   "csv",
 ]);
-const VERSION = "anydoc 0.2.4 (wasmdbox 0.2.4-wasix.1)";
+const VERSION = "anydoc 0.2.4";
 const HELP =
   "Usage: anydoc <path|-> [--format <format>]\n       anydoc --help | --version\n\nConvert a document to Markdown on stdout. Use - for stdin.\nFormats: " +
   FORMATS.join(", ") +
@@ -157,8 +156,4 @@ async function main() {
 }
 
 // Importing these pure argument/read helpers in tests must not start a command.
-if (
-  process.argv[1] &&
-  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-)
-  await main();
+if (import.meta.main) await main();

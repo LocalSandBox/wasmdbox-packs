@@ -1,6 +1,6 @@
 {
   "name": "wasmdbox-packs",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -9,6 +9,13 @@
     "node": ">=24.20"
   },
   "scripts": {
-    "build": "node scripts/build-pack.mjs"
+    "build": "node scripts/build-pack.mjs",
+    "test:unit": "node --test tests/unit.test.mjs",
+    "test:e2e": "node --test --test-concurrency=1 tests/packs.test.mjs",
+    "test": "npm run test:unit && npm run test:e2e"
+  },
+  "devDependencies": {
+    "pdf-lib": "1.17.1",
+    "wasmdbox": "2.0.0"
   }
 }

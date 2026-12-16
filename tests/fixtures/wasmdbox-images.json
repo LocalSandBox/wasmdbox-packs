@@ -1,0 +1,18 @@
+{
+  "releaseTag": "images-v2.0.0",
+  "abiVersion": "debian13-base-abi1",
+  "images": {
+    "base": {
+      "file": "base-debian.erofs",
+      "bytes": 65138688,
+      "sha256": "e4d48d72470d6bad6a511d623456119661a3267446fc9551380b42e1e19e28c2",
+      "url": "https://github.com/LocalSandBox/wasmdbox/releases/download/images-v2.0.0/base-debian.erofs"
+    },
+    "node24": {
+      "file": "pack-node24.erofs",
+      "bytes": 83410944,
+      "sha256": "e0401558b67b403cd617aebe342cc231d29b96f985b6ae4d5ad060cd5f41b1f0",
+      "url": "https://github.com/LocalSandBox/wasmdbox/releases/download/images-v2.0.0/pack-node24.erofs"
+    }
+  }
+}

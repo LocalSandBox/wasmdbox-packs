@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Unit and hygiene checks
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run test:unit
+
+  build:
+    name: Build pack (${{ matrix.pack }})
+    needs: unit
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        pack: [gws, jira, confluence, jiti, anydoc, pdfdoc]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Install native erofs-utils
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends erofs-utils
+      - name: Build pack-${{ matrix.pack }}.erofs
+        run: node scripts/build-pack.mjs "${{ matrix.pack }}" --out .artifacts/packs
+      - name: Verify deterministic EROFS rebuild hash for jiti
+        if: matrix.pack == 'jiti'
+        run: |
+          h1=$(sha256sum .artifacts/packs/pack-jiti.erofs | awk '{print $1}')
+          node scripts/build-pack.mjs jiti --out .artifacts/packs-repro
+          h2=$(sha256sum .artifacts/packs-repro/pack-jiti.erofs | awk '{print $1}')
+          test "$h1" = "$h2"
+      - name: Upload pack-${{ matrix.pack }}.erofs
+        uses: actions/upload-artifact@v6
+        with:
+          name: cli-pack-${{ matrix.pack }}
+          path: .artifacts/packs/pack-${{ matrix.pack }}.erofs
+          if-no-files-found: error
+          retention-days: 7
+
+  e2e:
+    name: Live LinuxMachine E2E
+    needs: [unit, build]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Download built CLI packs
+        uses: actions/download-artifact@v7
+        with:
+          pattern: cli-pack-*
+          merge-multiple: true
+          path: .artifacts/packs
+      - name: Cache verified wasmdbox base images
+        uses: actions/cache@v4
+        with:
+          path: .cache/wasmdbox-images
+          key: wasmdbox-base-images-${{ hashFiles('tests/fixtures/wasmdbox-images.json') }}
+      - name: Allow unprivileged port 443 for cold Discovery E2E
+        run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443
+      - run: npm ci --ignore-scripts
+      - run: npm test

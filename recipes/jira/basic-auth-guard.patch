@@ -1,0 +1,13 @@
+diff --git a/lib/jira-client.js b/lib/jira-client.js
+--- a/lib/jira-client.js
++++ b/lib/jira-client.js
+@@ -45,6 +45,9 @@
+     this.apiVersion = this.apiVersionMode === 'auto' ? 3 : this.apiVersionMode;
+     this.authTypeExplicit = typeof config.authType === 'string' && config.authType.length > 0;
+     this.authType = (config.authType || (config.username ? 'basic' : 'bearer')).toLowerCase();
++    if (this.authType === 'basic' && /^sandbox-[a-f0-9]{120}$/.test(config.token || '')) {
++      throw new Error('Basic authentication cannot encode a managed sandbox credential. Use a configured Bearer/Cookie target that preserves the managed placeholder.');
++    }
+     this.mtls = config.mtls;
+ 
+     // Fail fast when the caller explicitly selected basic auth but provided no

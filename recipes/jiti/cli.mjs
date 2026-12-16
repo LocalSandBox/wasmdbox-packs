@@ -1,11 +1,26 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-// Keep transpiled Skill code off read-only sources and reuse it within a session.
-const cacheDir = process.env.WASMDBOX_TMP_DIR
-  ? join(process.env.WASMDBOX_TMP_DIR, ".cache/jiti")
-  : "/tmp/wasmdbox-jiti";
-process.env.JITI_FS_CACHE = cacheDir;
+function resolveFsCache() {
+  const explicit = process.env.JITI_FS_CACHE;
+  if (explicit === "false" || explicit === "0") return false;
+  if (explicit && explicit !== "true" && explicit !== "1") return explicit;
+  if (process.env.WASMDBOX_TMP_DIR) {
+    return join(process.env.WASMDBOX_TMP_DIR, ".cache/jiti");
+  }
+  if (process.env.XDG_CACHE_HOME) {
+    return join(process.env.XDG_CACHE_HOME, "jiti");
+  }
+  if (process.env.HOME) {
+    return join(process.env.HOME, ".cache/jiti");
+  }
+  return "/tmp/wasmdbox-jiti";
+}
+
+const fsCache = resolveFsCache();
+if (typeof fsCache === "string") {
+  process.env.JITI_FS_CACHE = fsCache;
+}
 
 const command = process.argv[2];
 if (command === "--version") {
@@ -19,12 +34,10 @@ if (command === "--version") {
   );
   if (!command) process.exitCode = 1;
 } else {
-  // v2.7.0 parses JITI_FS_CACHE as a boolean. Its public API accepts the path.
-  // Match the official CLI's argv handling; module loading stays inside jiti.
   const { createJiti } = await import("./upstream/lib/jiti.cjs");
   const script = process.argv.splice(2, 1)[0];
   const cwd = process.cwd();
-  const jiti = createJiti(cwd, { fsCache: cacheDir });
+  const jiti = createJiti(cwd, { fsCache });
   try {
     process.argv[1] = jiti.resolve(resolve(cwd, script));
     await jiti.import(process.argv[1]);

@@ -1,0 +1,13 @@
+diff --git a/lib/confluence-client.js b/lib/confluence-client.js
+--- a/lib/confluence-client.js
++++ b/lib/confluence-client.js
+@@ -118,6 +118,9 @@
+     this.email = config.email;
+     this.cookie = config.cookie;
+     this.authType = (config.authType || (this.email ? 'basic' : 'bearer')).toLowerCase();
++    if (this.authType === 'basic' && /^sandbox-[a-f0-9]{120}$/.test(config.token || '')) {
++      throw new Error('Basic authentication cannot encode a managed sandbox credential. Use a configured Bearer/Cookie target that preserves the managed placeholder.');
++    }
+     this.forceCloud = !!config.forceCloud;
+     this.mtls = config.mtls;
+     this.apiPath = this.sanitizeApiPath(config.apiPath);

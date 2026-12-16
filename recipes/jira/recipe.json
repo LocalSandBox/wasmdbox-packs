@@ -1,11 +1,13 @@
 {
   "id": "jira",
-  "version": "2.12.0-wasix.1",
+  "version": "2.12.0",
   "license": "ISC",
   "upstream": {
     "repository": "https://github.com/pchuri/jira-cli",
     "tag": "v2.12.0",
-    "commit": "7707d5ca1ac9fea3da74b2d3a5fa0056d4ca7829"
+    "commit": "7707d5ca1ac9fea3da74b2d3a5fa0056d4ca7829",
+    "packageLockSha256": "8975b35d933b77ff676ca727c6c02f94b80edc98c3b905dea566ca32fcb251b5"
   },
+  "entry": "bin/index.js",
   "payload": ["bin", "lib", "package.json", "LICENSE", "plugins"]
 }

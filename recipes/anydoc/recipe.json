@@ -1,6 +1,6 @@
 {
   "id": "anydoc",
-  "version": "0.2.4-wasix.1",
+  "version": "0.2.4",
   "license": "MIT",
   "upstream": {
     "repository": "https://github.com/firecrawl/anydoc",
@@ -8,31 +8,5 @@
     "version": "0.2.4",
     "tarball": "https://registry.npmjs.org/@firecrawl/anydoc-wasm/-/anydoc-wasm-0.2.4.tgz",
     "integrity": "sha512-ZqrTXBrwi1Ct4kB5R72KQC9fOxwq4W08bZh6T+o84Mork3xCKLpH8TRe+KM3vJ+XqRVlV1dxHvQp0cnkO2r5TQ=="
-  },
-  "files": {
-    "LICENSE": {
-      "bytes": 1084,
-      "sha256": "03a9e7657aac6536fb6458bd220347c4e7f85bd0a51d8d9e8528530b7a682ade"
-    },
-    "README.md": {
-      "bytes": 3481,
-      "sha256": "78704c730e59700af27d9f69eb931a01814d0f4fbc6c4946bc6c56c326fc30b9"
-    },
-    "anydoc_wasm.d.ts": {
-      "bytes": 9135,
-      "sha256": "3e0b392707042a1328e548e9a63316bb0c36075992458fb38524dc4a2a9871c6"
-    },
-    "anydoc_wasm.js": {
-      "bytes": 14366,
-      "sha256": "4860ad4c02c523593a5dae7698e186e8d7cf75a0e0bf3c2c294373de58eaee74"
-    },
-    "anydoc_wasm_bg.wasm": {
-      "bytes": 6691779,
-      "sha256": "9f37cd53b17bf4028ac5ae6a2ac4cf625e9c53be511797168780bab495de1a9e"
-    },
-    "package.json": {
-      "bytes": 565,
-      "sha256": "a2b9352e781bb69cf2af9a5243979f7bdc5986ac5b1f96bda67c9b4526e68731"
-    }
   }
 }
