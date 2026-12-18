@@ -80,10 +80,11 @@ test('anydoc CLI helper unit checks', () => {
     code: 'invalidArguments',
   });
 
-  // Content magic-byte detection overrides misleading .csv extension.
+  // Content magic-byte detection overrides misleading .csv extension; N-API null falls back to .csv.
   assert.equal(selectFormat('report.csv', Buffer.from('PK\x03\x04'), undefined, () => 'docx'), 'docx');
   assert.equal(selectFormat('report.csv', Buffer.from('a,b\n1,2\n'), undefined, () => undefined), 'csv');
-  assert.equal(selectFormat('-', Buffer.from('a,b\n1,2\n'), undefined, () => undefined), undefined);
+  assert.equal(selectFormat('report.csv', Buffer.from('a,b\n1,2\n'), undefined, () => null), 'csv');
+  assert.equal(selectFormat('-', Buffer.from('a,b\n1,2\n'), undefined, () => null), undefined);
 });
 
 test('pdfdoc CLI helper unit checks', () => {
@@ -119,6 +120,11 @@ test('pdfdoc CLI helper unit checks', () => {
   assert.match(rendered.content, /page 2 needs OCR/);
   assert.match(rendered.content, /vector graphics/);
   assert.match(rendered.content, /"\/docs\/q4\.pdf"/);
+
+  const detectedOnly = pageMarkdown('# Chart Page\n', 3, '/docs/q4.pdf', false, false, 2);
+  assert.equal(detectedOnly.images, 2);
+  assert.match(detectedOnly.content, /2 image\(s\) on page 3/);
+  assert.match(detectedOnly.content, /"\/docs\/q4\.pdf"/);
 
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'pdfdoc-safe-dir-')));
   try {

@@ -1,4 +1,5 @@
-import { closeSync, openSync, readFileSync, readSync } from "node:fs";
+import { closeSync, openSync, readSync } from "node:fs";
+import { createRequire } from "node:module";
 import { extname } from "node:path";
 
 export const INPUT_LIMIT = 32 * 1024 * 1024;
@@ -17,7 +18,7 @@ export const FORMATS = Object.freeze([
   "odp",
   "csv",
 ]);
-const VERSION = "anydoc 0.2.4";
+const VERSION = "anydoc 0.2.5";
 const HELP =
   "Usage: anydoc <path|-> [--format <format>]\n       anydoc --help | --version\n\nConvert a document to Markdown on stdout. Use - for stdin.\nFormats: " +
   FORMATS.join(", ") +
@@ -91,7 +92,7 @@ export function readInput(input) {
 export function selectFormat(input, bytes, explicit, detect) {
   if (explicit !== undefined) return explicit;
   const detected = detect(bytes);
-  if (detected !== undefined) return detected;
+  if (detected != null) return detected;
   if (input !== "-" && extname(input).toLowerCase() === ".csv") return "csv";
   return undefined;
 }
@@ -118,21 +119,16 @@ async function main() {
   }
   try {
     const input = readInput(options.input);
-    const { initSync, formatFromBytes, toMarkdownBytes } = await import(
-      "./upstream/anydoc_wasm.js"
+    const { formatFromBytes, toMarkdownBytes } = createRequire(import.meta.url)(
+      "./upstream/anydoc.linux-arm64-gnu.node",
     );
-    initSync({
-      module: readFileSync(
-        new URL("./upstream/anydoc_wasm_bg.wasm", import.meta.url),
-      ),
-    });
     const format = selectFormat(
       options.input,
       input,
       options.format,
       formatFromBytes,
     );
-    const markdown = toMarkdownBytes(input, format);
+    const markdown = await toMarkdownBytes(input, format);
     if (Buffer.byteLength(markdown, "utf8") > OUTPUT_LIMIT)
       throw failure("outputLimit", "Converted Markdown exceeds 32 MiB");
     process.stdout.write(markdown);

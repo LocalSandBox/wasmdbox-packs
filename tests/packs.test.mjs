@@ -216,8 +216,15 @@ async function buildSamplePdf() {
     });
   }
 
-  // Page 3 intentionally contains zero text so mixed-document OCR flagging can be verified.
-  pdf.addPage([600, 800]);
+  // Page 3 intentionally contains zero text + one embedded image so mixed-document OCR flagging and image counting are both verified.
+  const p3 = pdf.addPage([600, 800]);
+  const pixel = await pdf.embedPng(
+    Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jH1sAAAAASUVORK5CYII=',
+      'base64',
+    ),
+  );
+  p3.drawImage(pixel, { x: 40, y: 40, width: 520, height: 720 });
 
   const p4 = pdf.addPage([600, 800]);
   p4.drawText('UNIQUE PAGE FOUR APPENDIX', { x: 50, y: 720, size: 18, font });
@@ -228,6 +235,20 @@ async function buildSamplePdf() {
     font,
   });
 
+  return Buffer.from(await pdf.save());
+}
+
+async function buildTextOnlyPdf() {
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const p1 = pdf.addPage([600, 800]);
+  p1.drawText('UNIQUE TEXT ONLY PDF OVERVIEW', { x: 50, y: 720, size: 18, font });
+  p1.drawText('Readable digital PDF paragraph for offline anydoc conversion.', {
+    x: 50,
+    y: 680,
+    size: 12,
+    font,
+  });
   return Buffer.from(await pdf.save());
 }
 
@@ -740,10 +761,12 @@ test('live LinuxMachine E2E across all 6 EROFS CLI packs', { timeout: 360_000 },
 
     await t.test('anydoc DOCX, PDF, CSV, stdin, magic-byte detection and 32 MiB input cap', async () => {
       const docxBytes = buildMinimalDocx('Quarterly Summary', 'DOCX BODY EXTRACTED CLEANLY');
-      const pdfBytes = await buildSamplePdf();
+      const textPdfBytes = await buildTextOnlyPdf();
+      const mixedPdfBytes = await buildSamplePdf();
       await writeFile(join(workspace, 'sample.docx'), docxBytes);
       await writeFile(join(workspace, 'disguised.csv'), docxBytes);
-      await writeFile(join(workspace, 'sample.pdf'), pdfBytes);
+      await writeFile(join(workspace, 'text-only.pdf'), textPdfBytes);
+      await writeFile(join(workspace, 'mixed-scanned.pdf'), mixedPdfBytes);
       await writeFile(join(workspace, 'table.csv'), 'col,val\nalpha,99\n');
       await writeFile(join(workspace, 'broken.docx'), Buffer.from('PK\x03\x04corrupt-payload'));
 
@@ -754,8 +777,13 @@ test('live LinuxMachine E2E across all 6 EROFS CLI packs', { timeout: 360_000 },
       const disguisedRes = await exec(['anydoc', '/workspace/disguised.csv'], { check: true });
       assert.match(disguisedRes.stdout, /DOCX BODY EXTRACTED CLEANLY/);
 
-      const pdfRes = await exec(['anydoc', '/workspace/sample.pdf'], { check: true });
-      assert.match(pdfRes.stdout, /UNIQUE PAGE ONE OVERVIEW/);
+      const pdfRes = await exec(['anydoc', '/workspace/text-only.pdf'], { check: true });
+      assert.match(pdfRes.stdout, /UNIQUE TEXT ONLY PDF OVERVIEW/);
+
+      // Mixed scanned PDF accurately surfaces needsOcr instead of silently dropping scanned page 3.
+      const scannedPdfRes = await exec(['anydoc', '/workspace/mixed-scanned.pdf']);
+      assert.equal(scannedPdfRes.exitCode, 1);
+      assert.equal(JSON.parse(scannedPdfRes.stderr).code, 'needsOcr');
 
       const csvFile = await exec(['anydoc', '/workspace/table.csv'], { check: true });
       assert.match(csvFile.stdout, /\|\s*alpha\s*\|\s*99\s*\|/);
@@ -801,7 +829,12 @@ test('live LinuxMachine E2E across all 6 EROFS CLI packs', { timeout: 360_000 },
       const manifest1 = JSON.parse(await readFile(join(workspace, 'pdf-out/1-3.json'), 'utf8'));
       assert.equal(manifest1.next, '4-4');
       assert.equal(manifest1.pages[1].vectorGraphics, true, 'Page 2 with 35 rectangles must flag vectorGraphics');
-      assert.ok(manifest1.pagesNeedingOcr.includes(3), 'Blank page 3 must be flagged in pagesNeedingOcr');
+      assert.equal(manifest1.pages[2].images, 1, 'Page 3 with embedded PNG must report images=1');
+      assert.ok(manifest1.pagesNeedingOcr.includes(3), 'Scanned page 3 must be flagged in pagesNeedingOcr');
+      assert.match(
+        await readFile(join(workspace, 'pdf-out/pages/003.md'), 'utf8'),
+        /1 image\(s\) on page 3/,
+      );
       assert.match(
         await readFile(join(workspace, 'pdf-out/pages/001.md'), 'utf8'),
         /UNIQUE PAGE ONE OVERVIEW/,

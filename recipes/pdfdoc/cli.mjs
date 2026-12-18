@@ -10,11 +10,12 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 
 export const INPUT_LIMIT = 32 * 1024 * 1024;
 export const PARSER = Object.freeze({
-  pdfInspector: "1.25.2",
+  pdfInspector: "1.27.2",
   pdfdoc: "0.1.0",
 });
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -219,16 +220,20 @@ export function pageMarkdown(
   sourcePath,
   needsOcr,
   vectorGraphics,
+  detectedImages = 0,
 ) {
   const instruction = `read ${JSON.stringify(sourcePath)} with format "ocr", pages: "${page}"`;
   const placeholder = /!\[Image:\s*[^\]]*\]\(image\)|\[Image:\s*[^\]]*\]/g;
-  const images = (markdown.match(placeholder) ?? []).length;
+  const inlineImages = (markdown.match(placeholder) ?? []).length;
+  const images = inlineImages > 0 ? inlineImages : detectedImages;
   let order = 0;
   let content = markdown.replace(
     placeholder,
     () =>
-      `<!-- image ${++order} of ${images} on page ${page}. For its content: ${instruction} -->`,
+      `<!-- image ${++order} of ${inlineImages} on page ${page}. For its content: ${instruction} -->`,
   );
+  if (inlineImages === 0 && detectedImages > 0)
+    content = `<!-- ${detectedImages} image(s) on page ${page}. For visual content: ${instruction} -->\n${content}`;
   if (needsOcr)
     content = `<!-- page ${page} needs OCR; local text may be absent or unreliable. ${instruction} -->\n${content}`;
   if (vectorGraphics)
@@ -341,11 +346,23 @@ export async function runPdfdoc(options, dependencies) {
     const selectedBytes = await selected.save({ addDefaultPage: false });
     if (selectedBytes.length > INPUT_LIMIT)
       throw failure("outputLimit", "A selected PDF page exceeds 32 MiB");
-    const extracted = inspector.processPdf(selectedBytes, {
-      pages: [1],
-      includeImages: true,
-    });
+    const selectedBuffer = Buffer.from(
+      selectedBytes.buffer,
+      selectedBytes.byteOffset,
+      selectedBytes.byteLength,
+    );
+    const extracted = inspector.processPdf(selectedBuffer, [1]);
     const needsOcr = extracted.pagesNeedingOcr?.includes(1) ?? false;
+    let detectedImages = 0;
+    if (typeof inspector.extractTextWithPositions === "function") {
+      try {
+        detectedImages = inspector
+          .extractTextWithPositions(selectedBuffer, [1])
+          .filter((item) => item.itemType === "Image").length;
+      } catch {
+        /* Best-effort embedded image count; vector/OCR flags still protect visual pages. */
+      }
+    }
     let vectorGraphics = false;
     const stream = pdf.getPage(n - 1).node.Contents();
     const streams =
@@ -368,6 +385,7 @@ export async function runPdfdoc(options, dependencies) {
       options.sourcePath,
       needsOcr,
       vectorGraphics,
+      detectedImages,
     );
     const entry = {
       page: n,
@@ -426,7 +444,7 @@ async function main() {
   try {
     const options = parseArguments(process.argv.slice(2));
     if (options.action === "version") {
-      console.log("pdfdoc 0.1.0 (pdf-inspector 1.25.2, pdf-lib 1.17.1)");
+      console.log("pdfdoc 0.1.0 (pdf-inspector 1.27.2, pdf-lib 1.17.1)");
       return;
     }
     if (options.action === "help") {
@@ -436,15 +454,10 @@ async function main() {
       return;
     }
     const pdfLib = await import("./upstream/pdf-lib/pdf-lib.mjs");
-    const inspector = async () => {
-      const module = await import("./upstream/pdf_inspector_wasm.js");
-      module.initSync({
-        module: readFileSync(
-          new URL("./upstream/pdf_inspector_wasm_bg.wasm", import.meta.url),
-        ),
-      });
-      return module;
-    };
+    const inspector = async () =>
+      createRequire(import.meta.url)(
+        "./upstream/pdf-inspector.linux-arm64-gnu.node",
+      );
     console.log(
       JSON.stringify(await runPdfdoc(options, { pdfLib, inspector })),
     );

@@ -10,8 +10,8 @@ Each CLI is built in its own parallel CI job, verified end-to-end inside a boote
 - `pack-jira.erofs` — Jira CLI (`pchuri/jira-cli` v2.12.0, with 3-line Basic-auth placeholder guard)
 - `pack-confluence.erofs` — Confluence CLI (`pchuri/confluence-cli` v2.25.3, with 3-line Basic-auth placeholder guard)
 - `pack-jiti.erofs` — `jiti` v2.7.0 TypeScript runner
-- `pack-anydoc.erofs` — `@firecrawl/anydoc-wasm` v0.2.4 offline document-to-Markdown CLI
-- `pack-pdfdoc.erofs` — `@firecrawl/pdf-inspector-wasm` v1.25.2 + `pdf-lib` v1.17.1 offline PDF inspection & page-splitting CLI
+- `pack-anydoc.erofs` — `@firecrawl/anydoc-linux-arm64-gnu` v0.2.5 native arm64 N-API offline document-to-Markdown CLI
+- `pack-pdfdoc.erofs` — `@firecrawl/pdf-inspector-linux-arm64-gnu` v1.27.2 native arm64 N-API + `pdf-lib` v1.17.1 offline PDF inspection & page-splitting CLI
 
 ## Consumption in `wasmdbox` v2
 

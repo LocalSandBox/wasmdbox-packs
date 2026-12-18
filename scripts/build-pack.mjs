@@ -228,7 +228,10 @@ async function buildNpmTarballCli(id, recipeDir, meta, staging, packRoot) {
       writeFileSync(tgz, bytes);
       const files =
         depName === 'inspector'
-          ? meta.inspectorFiles.map(f => [`package/${f}`, f])
+          ? [
+              [`package/${dep.binary}`, dep.binary],
+              ['package/package.json', 'package.json'],
+            ]
           : [
               ['package/dist/pdf-lib.esm.js', 'pdf-lib/pdf-lib.mjs'],
               ['package/LICENSE.md', 'pdf-lib/LICENSE.md'],
@@ -238,8 +241,32 @@ async function buildNpmTarballCli(id, recipeDir, meta, staging, packRoot) {
         writeFileSync(join(upstreamDst, target), content);
       }
     }
-    copyLicenseFile(join(upstreamDst, 'LICENSE'), packRoot, id);
+    const licenseBytes = await fetchVerifiedSha256Tarball(
+      meta.upstream.licenseUrl,
+      meta.upstream.licenseSha256,
+    );
+    const licensePath = join(upstreamDst, 'LICENSE');
+    writeFileSync(licensePath, licenseBytes);
+    copyLicenseFile(licensePath, packRoot, id);
     copyLicenseFile(join(upstreamDst, 'pdf-lib/LICENSE.md'), packRoot, id, 'pdf-lib-LICENSE.md');
+  } else if (id === 'anydoc') {
+    const bytes = await fetchVerifiedSha512Tarball(meta.upstream.tarball, meta.upstream.integrity);
+    const tgz = join(staging, `${id}.tgz`);
+    writeFileSync(tgz, bytes);
+    for (const [entry, target] of [
+      [`package/${meta.upstream.binary}`, meta.upstream.binary],
+      ['package/package.json', 'package.json'],
+    ]) {
+      const content = execFileSync('tar', ['-xOzf', tgz, entry], { maxBuffer: 32 * 1024 * 1024 });
+      writeFileSync(join(upstreamDst, target), content);
+    }
+    const licenseBytes = await fetchVerifiedSha256Tarball(
+      meta.upstream.licenseUrl,
+      meta.upstream.licenseSha256,
+    );
+    const licensePath = join(upstreamDst, 'LICENSE');
+    writeFileSync(licensePath, licenseBytes);
+    copyLicenseFile(licensePath, packRoot, id);
   } else {
     const bytes = await fetchVerifiedSha512Tarball(meta.upstream.tarball, meta.upstream.integrity);
     const tgz = join(staging, `${id}.tgz`);

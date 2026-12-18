@@ -1,12 +1,15 @@
 {
   "id": "anydoc",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "license": "MIT",
   "upstream": {
     "repository": "https://github.com/firecrawl/anydoc",
-    "package": "@firecrawl/anydoc-wasm",
-    "version": "0.2.4",
-    "tarball": "https://registry.npmjs.org/@firecrawl/anydoc-wasm/-/anydoc-wasm-0.2.4.tgz",
-    "integrity": "sha512-ZqrTXBrwi1Ct4kB5R72KQC9fOxwq4W08bZh6T+o84Mork3xCKLpH8TRe+KM3vJ+XqRVlV1dxHvQp0cnkO2r5TQ=="
+    "package": "@firecrawl/anydoc-linux-arm64-gnu",
+    "version": "0.2.5",
+    "binary": "anydoc.linux-arm64-gnu.node",
+    "tarball": "https://registry.npmjs.org/@firecrawl/anydoc-linux-arm64-gnu/-/anydoc-linux-arm64-gnu-0.2.5.tgz",
+    "integrity": "sha512-tFtCzwZLAFdjOzAfV72CCuyjgKnIVhNODQwTXdvY/G1BtuTHrqWsvp/OOFdZV7JZifP4qAsFEXdOWX5hku9K2Q==",
+    "licenseUrl": "https://raw.githubusercontent.com/firecrawl/anydoc/v0.2.5/LICENSE",
+    "licenseSha256": "03a9e7657aac6536fb6458bd220347c4e7f85bd0a51d8d9e8528530b7a682ade"
   }
 }

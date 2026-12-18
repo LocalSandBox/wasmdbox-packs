@@ -2,20 +2,15 @@
   "id": "pdfdoc",
   "version": "0.1.0",
   "license": "MIT",
-  "inspectorFiles": [
-    "LICENSE",
-    "README.md",
-    "package.json",
-    "pdf_inspector_wasm.d.ts",
-    "pdf_inspector_wasm.js",
-    "pdf_inspector_wasm_bg.wasm"
-  ],
   "upstream": {
     "repository": "git+https://github.com/firecrawl/pdf-inspector.git",
-    "package": "@firecrawl/pdf-inspector-wasm",
-    "version": "1.25.2",
-    "tarball": "https://registry.npmjs.org/@firecrawl/pdf-inspector-wasm/-/pdf-inspector-wasm-1.25.2.tgz",
-    "integrity": "sha512-MZGziAWRKjEYY4/RAhj3ETMy9X3nw3R7/LgIs5JmZU5UULTQnXnlsvYGtD+bpYlfkTOTYZjP9PqxS+S/+50nxg=="
+    "package": "@firecrawl/pdf-inspector-linux-arm64-gnu",
+    "version": "1.27.2",
+    "binary": "pdf-inspector.linux-arm64-gnu.node",
+    "tarball": "https://registry.npmjs.org/@firecrawl/pdf-inspector-linux-arm64-gnu/-/pdf-inspector-linux-arm64-gnu-1.27.2.tgz",
+    "integrity": "sha512-WvPyUBD3lGiU7yCVvSFEQR1e0yx4h9Lsvoh5uhVjyXdQSCPJQowbFr9/QUlQJ0eyIaL8YQ+PcBCQZLx6hmzLQg==",
+    "licenseUrl": "https://raw.githubusercontent.com/firecrawl/pdf-inspector/2e490045545f842167f2af52331ef55ab77b9819/LICENSE",
+    "licenseSha256": "c0689c6b1f93155007b113acbb55a3a9b8bf1c7bdae4b14aa4175b04b37207de"
   },
   "pdfLib": {
     "repository": "git+https://github.com/Hopding/pdf-lib.git",
